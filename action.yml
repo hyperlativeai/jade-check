@@ -1,0 +1,72 @@
+name: Jade check
+description: Find quantum-vulnerable cryptography in pull requests, mark the lines and block risky merges. Rule checks run on GitHub.
+author: Hyperlative
+branding:
+  icon: shield
+  color: green
+
+inputs:
+  path:
+    description: Folder to scan, relative to the repository root.
+    default: "."
+  fail-on:
+    description: Fail the check when a finding is at this severity or above (critical, high, medium, low, info, none). Left empty, fail_on in .jade.yml is used, else high.
+    default: ""
+  changed-only:
+    description: On pull requests, report and fail only on findings in the files the pull request changes. Needs actions/checkout with fetch-depth 0.
+    default: "true"
+  jade-key:
+    description: Your Jade key (sign in to Jade, then Settings, GitHub check). Store it as a secret, e.g. secrets.JADE_KEY. Free accounts get 10 checks, then the check passes with a notice. Each push to the default branch also saves the repository's result to your Jade account. Jade receives the repository name on each run and, on pushes to the default branch, the CBOM (algorithm names, key sizes, library names and versions, certificate details, file paths and line numbers). Never file contents.
+    required: true
+  deep-scan:
+    description: Off by default. When "true", on pull requests the changed files (at most 25 files, 3.5 MB together) are also sent to the Jade API for a deeper review by the Jade model, and the comment and run summary list exactly which files were sent. Files that look like secrets (key, .env and credentials files, and files that hold a private key or an access token) are never sent. The rule checks never send code.
+    default: "false"
+  pr-comment:
+    description: Post one Jade comment on the pull request with the findings, and edit it on every new push. Needs the pull-requests write permission.
+    default: "true"
+  github-token:
+    description: Token for the pull request comment. The default job token is enough.
+    default: ${{ github.token }}
+  upload-sarif:
+    description: Also send the results to GitHub code scanning (Security tab). Public repositories, or private ones with GitHub Advanced Security. Needs the security-events write permission.
+    default: "false"
+
+outputs:
+  findings:
+    description: Findings reported (in the changed files when changed-only applies).
+    value: ${{ steps.scan.outputs.findings }}
+  failed:
+    description: Findings at or above fail-on.
+    value: ${{ steps.scan.outputs.failed }}
+  sarif:
+    description: Path of the SARIF file.
+    value: ${{ steps.scan.outputs.sarif }}
+  cbom:
+    description: Path of the CycloneDX 1.6 CBOM for the whole folder.
+    value: ${{ steps.scan.outputs.cbom }}
+  grade:
+    description: The grade Jade gave the repository, when the result was saved to Jade with jade-key.
+    value: ${{ steps.scan.outputs.grade }}
+
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      env:
+        JADE_PATH: ${{ inputs.path }}
+        JADE_FAIL_ON: ${{ inputs.fail-on }}
+        JADE_CHANGED_ONLY: ${{ inputs.changed-only }}
+        JADE_ACTION_DIR: ${{ github.action_path }}
+        BASE_REF: ${{ github.base_ref }}
+        JADE_KEY: ${{ inputs.jade-key }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        JADE_PR_COMMENT: ${{ inputs.pr-comment }}
+        JADE_DEEP: ${{ inputs.deep-scan }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: bash "${{ github.action_path }}/run.sh"
+    - if: ${{ always() && inputs.upload-sarif == 'true' && steps.scan.outputs.sarif != '' }}
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: ${{ steps.scan.outputs.sarif }}
+        category: jade
