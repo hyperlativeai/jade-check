@@ -1,4 +1,4 @@
-name: Jade check
+name: JadeCheck
 description: Find quantum-vulnerable cryptography in pull requests, mark the lines and block risky merges. Rule checks run on GitHub.
 author: Hyperlative
 branding:

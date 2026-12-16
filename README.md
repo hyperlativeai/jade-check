@@ -1,4 +1,4 @@
-# Jade check
+# JadeCheck
 
 Finds quantum-vulnerable and weak cryptography in your pull requests, such as RSA, ECC, MD5, SHA-1 and short keys.
 It comments on the pull request, marks each finding on its line, and can block the merge.
@@ -17,7 +17,7 @@ Readiness assessment and guidance only.
 3. Add this file as `.github/workflows/jade-check.yml`:
 
 ```yaml
-name: Jade check
+name: JadeCheck
 on:
   pull_request:
   push:
@@ -39,7 +39,7 @@ jobs:
           jade-key: ${{ secrets.JADE_KEY }}
 ```
 
-Open a pull request and the Jade check runs.
+Open a pull request and JadeCheck runs.
 
 ## What you get
 
