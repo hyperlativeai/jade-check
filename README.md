@@ -19,7 +19,7 @@
 <h3 align="center">Quantum-vulnerable cryptography, marked on the line where it lives.</h3>
 
 <p align="center">
-  <a href="https://github.com/marketplace/actions/jade-check"><img src="https://img.shields.io/badge/GitHub_Marketplace-JadeCheck-1F5E3B?logo=github&logoColor=F4F1EA" alt="GitHub Marketplace: JadeCheck"></a>
+  <a href="https://github.com/marketplace/actions/jadecheck"><img src="https://img.shields.io/badge/GitHub_Marketplace-JadeCheck-1F5E3B?logo=github&logoColor=F4F1EA" alt="GitHub Marketplace: JadeCheck"></a>
   <a href="https://github.com/hyperlativeai/jade-check/tree/v1"><img src="https://img.shields.io/badge/uses-jade--check%40v1-0E0D0C" alt="Version v1"></a>
   <a href="#plan"><img src="https://img.shields.io/badge/free_plan-10_checks-1F5E3B" alt="Free plan: 10 checks"></a>
   <a href="#runners"><img src="https://img.shields.io/badge/runners-Linux_%7C_macOS-0E0D0C" alt="Runners: Linux and macOS"></a>
