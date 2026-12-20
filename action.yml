@@ -18,6 +18,9 @@ inputs:
   jade-key:
     description: Your Jade key (sign in to Jade, then Settings, GitHub check). Store it as a secret, e.g. secrets.JADE_KEY. Free accounts get 10 checks, then the check passes with a notice. Each push to the default branch also saves the repository's result to your Jade account. Jade receives the repository name on each run and, on pushes to the default branch, the CBOM (algorithm names, key sizes, library names and versions, certificate details, file paths and line numbers). Never file contents.
     required: true
+  on-error:
+    description: "If the check cannot run (no key, Jade down): auto, pass or fail. auto fails only pushes to the default branch."
+    default: "auto"
   deep-scan:
     description: Off by default. When "true", on pull requests the changed files (at most 25 files, 3.5 MB together) are also sent to the Jade API for a deeper review by the Jade model, and the comment and run summary list exactly which files were sent. Files that look like secrets (key, .env and credentials files, and files that hold a private key or an access token) are never sent. The rule checks never send code.
     default: "false"
@@ -60,6 +63,7 @@ runs:
         JADE_ACTION_DIR: ${{ github.action_path }}
         BASE_REF: ${{ github.base_ref }}
         JADE_KEY: ${{ inputs.jade-key }}
+        JADE_ON_ERROR: ${{ inputs.on-error }}
         DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         JADE_PR_COMMENT: ${{ inputs.pr-comment }}
         JADE_DEEP: ${{ inputs.deep-scan }}

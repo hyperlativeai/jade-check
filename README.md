@@ -176,7 +176,7 @@ The pull request comment and line notes are written to GitHub with GitHub's own 
 ## Plan
 
 The free plan includes 10 checks. After that the check passes with a notice and does not scan, so a pull request is
-never blocked by the plan. Paid plans are coming soon.
+never blocked by the plan, whatever `on-error` says. Paid plans are coming soon.
 
 ## Options
 
@@ -184,6 +184,7 @@ never blocked by the plan. Paid plans are coming soon.
 |---|---|---|
 | `jade-key` | (required) | Your Jade key, from a secret. |
 | `fail-on` | `high`, or `fail-on` in `.jade.yml` | Fail at this severity or above: `critical`, `high`, `medium`, `low`, `info` or `none`. |
+| `on-error` | `auto` | What happens when the check cannot run: `auto`, `pass` or `fail` (see [below](#when-the-check-cannot-run)). |
 | `changed-only` | `true` | On pull requests, report only on the files the pull request changes. |
 | `path` | `.` | Folder to scan. |
 | `pr-comment` | `true` | Post the Jade comment on the pull request. |
@@ -191,6 +192,19 @@ never blocked by the plan. Paid plans are coming soon.
 | `upload-sarif` | `false` | Also send results to the Security tab (public repositories, or GitHub Advanced Security; needs `security-events: write`). |
 
 Outputs: `findings`, `failed`, `sarif`, `cbom` and `grade`.
+
+## When the check cannot run
+
+If the Jade key check fails (no `JADE_KEY` secret, a wrong key, or Jade cannot be reached), JadeCheck cannot scan.
+`on-error` decides what happens then:
+
+| `on-error` | What happens |
+|---|---|
+| `auto` (default) | The check fails on pushes to the default branch. On pull requests and other branches it passes with a warning: pull requests from forks get no secrets, and failing them would block outside contributors. |
+| `fail` | The check always fails. Use it when JadeCheck is a required check and pull requests come from branches of the same repository, or go through a merge queue. |
+| `pass` | The check always passes with a warning, as before this option existed. |
+
+The plan limit is not an error: with any `on-error`, the check is skipped with a notice (see [Plan](#plan)).
 
 ## Team settings: `.jade.yml`
 

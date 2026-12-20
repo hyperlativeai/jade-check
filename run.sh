@@ -8,6 +8,39 @@ mkdir -p "$out"
 # Text inside a workflow command (::warning ...::text): % and line breaks escaped as GitHub requires, so the text
 # stays in its one command and can never start another.
 esc() { local s="$1" p='%' cr=$'\r' lf=$'\n'; s="${s//$p/%25}"; s="${s//$cr/%0D}"; printf '%s' "${s//$lf/%0A}"; }
+summary() { [ -n "${GITHUB_STEP_SUMMARY:-}" ] && printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"; return 0; }
+
+# on-error: what happens when the check cannot run and so would pass without scanning. fail: the step fails. pass: it
+# passes with a warning. auto (default): it fails on a push to the default branch and passes with a warning anywhere
+# else, because pull requests from forks get no secrets and must not be blocked. The plan limit is not an error: then
+# the check is always skipped with a notice.
+on_error="$(printf '%s' "${JADE_ON_ERROR:-auto}" | tr '[:upper:]' '[:lower:]')"
+case "$on_error" in
+  auto|pass|fail) ;;
+  *) echo "::error title=Jade check did not run::$(esc "on-error must be auto, pass or fail, not \"$JADE_ON_ERROR\".")"
+     exit 1 ;;
+esac
+# The default branch, from the event GitHub sends with the run (else DEFAULT_BRANCH from action.yml).
+default_branch="$(python3 -c "import json,sys; print((json.load(open(sys.argv[1])).get('repository') or {}).get('default_branch') or '')" "${GITHUB_EVENT_PATH:-}" 2>/dev/null)"
+default_branch="${default_branch:-${DEFAULT_BRANCH:-}}"
+cannot_run() {
+  local why=""
+  if [ "$on_error" = fail ]; then
+    why="on-error is fail"
+  elif [ "$on_error" = auto ] && [ "${GITHUB_EVENT_NAME:-}" = push ] && [ -n "$default_branch" ] \
+       && [ "${GITHUB_REF:-}" = "refs/heads/$default_branch" ]; then
+    why="this is a push to the default branch (on-error: auto)"
+  fi
+  if [ -n "$why" ]; then
+    echo "::error title=Jade check did not run::$(esc "$1 The check fails because $why.")"
+    summary "### Jade check did not run"$'\n\n'"$1"$'\n\n'"The check failed because $why."
+    exit 1
+  fi
+  echo "::warning title=Jade check did not run::$(esc "$1")"
+  summary "### Jade check did not run"$'\n\n'"$1"
+  exit 0
+}
+
 # The compiled jade-cli for this runner (bin/ in the published action), else a jade-cli.pyz (JADE_CLI, or next to
 # the action, or the one built in this repository).
 case "$(uname -s)-$(uname -m)" in
@@ -32,8 +65,8 @@ fi
 
 # The Jade check needs a Jade key. Before scanning it asks Jade whether the key may run a check now: the free plan
 # has a few checks, then asks to subscribe. Only the repository name is sent. When the answer is no, the check
-# passes with a notice and does not scan, so a pull request is never blocked by the plan.
-summary() { [ -n "${GITHUB_STEP_SUMMARY:-}" ] && printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"; return 0; }
+# passes with a notice and does not scan, so a pull request is never blocked by the plan. Any other problem with the
+# key check (no key, Jade not reachable) goes by on-error.
 # The pull request comment: one Jade comment per pull request, edited on every run. Never fails the check.
 on_pr() { [ "${JADE_PR_COMMENT:-true}" = "true" ] && [ -n "${GITHUB_TOKEN:-}" ] && [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ]; }
 comment() {
@@ -50,9 +83,7 @@ case $plan in
      summary "### Jade check skipped"$'\n\n'"$msg"
      printf '### Jade check skipped\n\n%s\n' "$msg" > "$out/pr.md"; comment "$out/pr.md"
      exit 0 ;;
-  *) echo "::warning title=Jade check did not run::$(esc "${msg:-Could not check the Jade key.}")"
-     summary "### Jade check did not run"$'\n\n'"${msg:-Could not check the Jade key.}"
-     exit 0 ;;
+  *) cannot_run "${msg:-Could not check the Jade key.}" ;;
 esac
 
 path="${JADE_PATH:-.}"
