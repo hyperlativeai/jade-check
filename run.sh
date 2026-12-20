@@ -59,8 +59,7 @@ elif [ -f "$JADE_ACTION_DIR/jade-cli.pyz" ]; then
 elif [ -f "$JADE_ACTION_DIR/../../backend/jade/static/jade-cli.pyz" ]; then
   CLI=(python3 "$JADE_ACTION_DIR/../../backend/jade/static/jade-cli.pyz")
 else
-  echo "::warning title=Jade check did not run::This runner ($(uname -s) $(uname -m)) is not supported yet. Use runs-on: ubuntu-latest."
-  exit 0
+  cannot_run "This runner ($(uname -s) $(uname -m)) is not supported yet. Use runs-on: ubuntu-latest."
 fi
 
 # The Jade check needs a Jade key. Before scanning it asks Jade whether the key may run a check now: the free plan

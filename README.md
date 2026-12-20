@@ -195,8 +195,8 @@ Outputs: `findings`, `failed`, `sarif`, `cbom` and `grade`.
 
 ## When the check cannot run
 
-If the Jade key check fails (no `JADE_KEY` secret, a wrong key, or Jade cannot be reached), JadeCheck cannot scan.
-`on-error` decides what happens then:
+If the Jade key check fails (no `JADE_KEY` secret, a wrong key, or Jade cannot be reached), or the runner is not
+supported (see [Runners](#runners)), JadeCheck cannot scan. `on-error` decides what happens then:
 
 | `on-error` | What happens |
 |---|---|
