@@ -82,6 +82,18 @@ jobs:
 
 Open a pull request and JadeCheck runs.
 
+> [!TIP]
+> **Pin actions to a full commit SHA.** A tag such as `v1` can be moved to other code; a commit SHA cannot. For
+> supply-chain safety, pin JadeCheck and checkout to the commit of a release and keep the version in a comment:
+>
+> ```yaml
+>       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+>       - uses: hyperlativeai/jade-check@7fa28b1fb4efe9f14bd4a8d1b2c2861dcffa4fa4 # v1.0.1
+> ```
+>
+> `git ls-remote --tags https://github.com/hyperlativeai/jade-check` lists the commit of each release. Dependabot
+> (`package-ecosystem: github-actions`) keeps pinned SHAs and their version comments up to date.
+
 <br>
 
 ## How it looks
