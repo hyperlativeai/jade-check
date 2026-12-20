@@ -5,6 +5,9 @@ set -uo pipefail
 
 out="${RUNNER_TEMP:-/tmp}/jade"
 mkdir -p "$out"
+# Text inside a workflow command (::warning ...::text): % and line breaks escaped as GitHub requires, so the text
+# stays in its one command and can never start another.
+esc() { local s="$1" p='%' cr=$'\r' lf=$'\n'; s="${s//$p/%25}"; s="${s//$cr/%0D}"; printf '%s' "${s//$lf/%0A}"; }
 # The compiled jade-cli for this runner (bin/ in the published action), else a jade-cli.pyz (JADE_CLI, or next to
 # the action, or the one built in this repository).
 case "$(uname -s)-$(uname -m)" in
@@ -43,11 +46,11 @@ plan=$?
 msg="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('message',''))" "$out/plan.json" 2>/dev/null)"
 case $plan in
   0) echo "$msg" ;;
-  3) echo "::notice title=Jade check: subscribe to continue::$msg"
+  3) echo "::notice title=Jade check: subscribe to continue::$(esc "$msg")"
      summary "### Jade check skipped"$'\n\n'"$msg"
      printf '### Jade check skipped\n\n%s\n' "$msg" > "$out/pr.md"; comment "$out/pr.md"
      exit 0 ;;
-  *) echo "::warning title=Jade check did not run::${msg:-Could not check the Jade key.}"
+  *) echo "::warning title=Jade check did not run::$(esc "${msg:-Could not check the Jade key.}")"
      summary "### Jade check did not run"$'\n\n'"${msg:-Could not check the Jade key.}"
      exit 0 ;;
 esac
@@ -82,7 +85,9 @@ fi
 
 "${CLI[@]}" "${args[@]}" > "$out/stdout.txt"
 code=$?
-grep '^::' "$out/stdout.txt" || true
+# Pass on only the CLI's line notes (::error, ::warning, ::notice, with or without properties), never any other
+# workflow command. Carriage returns are dropped first: the runner would treat one as a line break.
+tr -d '\r' < "$out/stdout.txt" | LC_ALL=C grep -E '^::(error|warning|notice)( .*)?::' || true
 json="$(sed -n '/^{/,$p' "$out/stdout.txt")"
 get() { printf '%s' "$json" | python3 -c "import json,sys; print(json.load(sys.stdin).get('$1', ''))" 2>/dev/null; }
 {
@@ -97,7 +102,7 @@ get() { printf '%s' "$json" | python3 -c "import json,sys; print(json.load(sys.s
 if [ -f "$out/pr.md" ]; then
   if [ "$(get reported)" = "0" ]; then comment "$out/pr.md" --only-update; else comment "$out/pr.md"; fi
 elif [ $code -ne 0 ]; then
-  echo "::warning title=Jade::$(tail -3 "$out/stdout.txt" | tr -d '\r')"
+  echo "::warning title=Jade::$(esc "$(tail -3 "$out/stdout.txt" | tr -d '\r')")"
 fi
 
 # With an upload key, a push to the default branch also saves the whole repository's result to the Jade account.
