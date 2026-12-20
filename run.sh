@@ -5,6 +5,42 @@ set -uo pipefail
 
 out="${RUNNER_TEMP:-/tmp}/jade"
 mkdir -p "$out"
+# Text inside a workflow command (::warning ...::text): % and line breaks escaped as GitHub requires, so the text
+# stays in its one command and can never start another.
+esc() { local s="$1" p='%' cr=$'\r' lf=$'\n'; s="${s//$p/%25}"; s="${s//$cr/%0D}"; printf '%s' "${s//$lf/%0A}"; }
+summary() { [ -n "${GITHUB_STEP_SUMMARY:-}" ] && printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"; return 0; }
+
+# on-error: what happens when the check cannot run and so would pass without scanning. fail: the step fails. pass: it
+# passes with a warning. auto (default): it fails on a push to the default branch and passes with a warning anywhere
+# else, because pull requests from forks get no secrets and must not be blocked. The plan limit is not an error: then
+# the check is always skipped with a notice.
+on_error="$(printf '%s' "${JADE_ON_ERROR:-auto}" | tr '[:upper:]' '[:lower:]')"
+case "$on_error" in
+  auto|pass|fail) ;;
+  *) echo "::error title=Jade check did not run::$(esc "on-error must be auto, pass or fail, not \"$JADE_ON_ERROR\".")"
+     exit 1 ;;
+esac
+# The default branch, from the event GitHub sends with the run (else DEFAULT_BRANCH from action.yml).
+default_branch="$(python3 -c "import json,sys; print((json.load(open(sys.argv[1])).get('repository') or {}).get('default_branch') or '')" "${GITHUB_EVENT_PATH:-}" 2>/dev/null)"
+default_branch="${default_branch:-${DEFAULT_BRANCH:-}}"
+cannot_run() {
+  local why=""
+  if [ "$on_error" = fail ]; then
+    why="on-error is fail"
+  elif [ "$on_error" = auto ] && [ "${GITHUB_EVENT_NAME:-}" = push ] && [ -n "$default_branch" ] \
+       && [ "${GITHUB_REF:-}" = "refs/heads/$default_branch" ]; then
+    why="this is a push to the default branch (on-error: auto)"
+  fi
+  if [ -n "$why" ]; then
+    echo "::error title=Jade check did not run::$(esc "$1 The check fails because $why.")"
+    summary "### Jade check did not run"$'\n\n'"$1"$'\n\n'"The check failed because $why."
+    exit 1
+  fi
+  echo "::warning title=Jade check did not run::$(esc "$1")"
+  summary "### Jade check did not run"$'\n\n'"$1"
+  exit 0
+}
+
 # The compiled jade-cli for this runner (bin/ in the published action), else a jade-cli.pyz (JADE_CLI, or next to
 # the action, or the one built in this repository).
 case "$(uname -s)-$(uname -m)" in
@@ -23,14 +59,13 @@ elif [ -f "$JADE_ACTION_DIR/jade-cli.pyz" ]; then
 elif [ -f "$JADE_ACTION_DIR/../../backend/jade/static/jade-cli.pyz" ]; then
   CLI=(python3 "$JADE_ACTION_DIR/../../backend/jade/static/jade-cli.pyz")
 else
-  echo "::warning title=Jade check did not run::This runner ($(uname -s) $(uname -m)) is not supported yet. Use runs-on: ubuntu-latest."
-  exit 0
+  cannot_run "This runner ($(uname -s) $(uname -m)) is not supported yet. Use runs-on: ubuntu-latest."
 fi
 
 # The Jade check needs a Jade key. Before scanning it asks Jade whether the key may run a check now: the free plan
 # has a few checks, then asks to subscribe. Only the repository name is sent. When the answer is no, the check
-# passes with a notice and does not scan, so a pull request is never blocked by the plan.
-summary() { [ -n "${GITHUB_STEP_SUMMARY:-}" ] && printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"; return 0; }
+# passes with a notice and does not scan, so a pull request is never blocked by the plan. Any other problem with the
+# key check (no key, Jade not reachable) goes by on-error.
 # The pull request comment: one Jade comment per pull request, edited on every run. Never fails the check.
 on_pr() { [ "${JADE_PR_COMMENT:-true}" = "true" ] && [ -n "${GITHUB_TOKEN:-}" ] && [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ]; }
 comment() {
@@ -43,13 +78,11 @@ plan=$?
 msg="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('message',''))" "$out/plan.json" 2>/dev/null)"
 case $plan in
   0) echo "$msg" ;;
-  3) echo "::notice title=Jade check: subscribe to continue::$msg"
+  3) echo "::notice title=Jade check: subscribe to continue::$(esc "$msg")"
      summary "### Jade check skipped"$'\n\n'"$msg"
      printf '### Jade check skipped\n\n%s\n' "$msg" > "$out/pr.md"; comment "$out/pr.md"
      exit 0 ;;
-  *) echo "::warning title=Jade check did not run::${msg:-Could not check the Jade key.}"
-     summary "### Jade check did not run"$'\n\n'"${msg:-Could not check the Jade key.}"
-     exit 0 ;;
+  *) cannot_run "${msg:-Could not check the Jade key.}" ;;
 esac
 
 path="${JADE_PATH:-.}"
@@ -82,7 +115,9 @@ fi
 
 "${CLI[@]}" "${args[@]}" > "$out/stdout.txt"
 code=$?
-grep '^::' "$out/stdout.txt" || true
+# Pass on only the CLI's line notes (::error, ::warning, ::notice, with or without properties), never any other
+# workflow command. Carriage returns are dropped first: the runner would treat one as a line break.
+tr -d '\r' < "$out/stdout.txt" | LC_ALL=C grep -E '^::(error|warning|notice)( .*)?::' || true
 json="$(sed -n '/^{/,$p' "$out/stdout.txt")"
 get() { printf '%s' "$json" | python3 -c "import json,sys; print(json.load(sys.stdin).get('$1', ''))" 2>/dev/null; }
 {
@@ -97,7 +132,7 @@ get() { printf '%s' "$json" | python3 -c "import json,sys; print(json.load(sys.s
 if [ -f "$out/pr.md" ]; then
   if [ "$(get reported)" = "0" ]; then comment "$out/pr.md" --only-update; else comment "$out/pr.md"; fi
 elif [ $code -ne 0 ]; then
-  echo "::warning title=Jade::$(tail -3 "$out/stdout.txt" | tr -d '\r')"
+  echo "::warning title=Jade::$(esc "$(tail -3 "$out/stdout.txt" | tr -d '\r')")"
 fi
 
 # With an upload key, a push to the default branch also saves the whole repository's result to the Jade account.
