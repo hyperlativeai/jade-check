@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/marketplace/actions/jadecheck"><img src="https://img.shields.io/badge/GitHub_Marketplace-v1.0.1-2f838b?logo=github&logoColor=faf6ed" alt="GitHub Marketplace: v1.0.1"></a>
-  <a href="https://github.com/hyperlativeai/jade-check/tree/v1"><img src="https://img.shields.io/badge/version-v1-2a271e" alt="Version v1"></a>
+  <a href="https://github.com/marketplace/actions/jadecheck"><img src="https://img.shields.io/badge/GitHub_Marketplace-v1.1.0-2f838b?logo=github&logoColor=faf6ed" alt="GitHub Marketplace: v1.1.0"></a>
+  <a href="https://github.com/hyperlativeai/wardo-check/tree/v1"><img src="https://img.shields.io/badge/version-v1-2a271e" alt="Version v1"></a>
   <a href="#plan"><img src="https://img.shields.io/badge/free_plan-10_checks-6d8248" alt="Free plan: 10 checks"></a>
   <a href="#runners"><img src="https://img.shields.io/badge/runners-Linux_%7C_macOS-2a271e" alt="Runners: Linux and macOS"></a>
 </p>
@@ -31,9 +31,9 @@ marks each finding on its line, and can block the merge.
 <br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/wardo/strip-1-dark.jpg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/wardo/strip-1-light.jpg">
-  <img src="assets/wardo/strip-1-dark.jpg" alt="" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/wardo/strip-1-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/wardo/strip-1-light.svg">
+  <img src="assets/wardo/strip-1-dark.svg" alt="" width="100%">
 </picture>
 
 ## Set up in 3 steps
@@ -60,32 +60,38 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0   # lets Wardo check only the files a pull request changes
-      - uses: hyperlativeai/jade-check@v1
+      - uses: hyperlativeai/wardo-check@v1
         with:
-          jade-key: ${{ secrets.WARDO_KEY }}
+          wardo-key: ${{ secrets.WARDO_KEY }}
 ```
 
 Open a pull request and Wardo Check runs.
 
 > [!TIP]
-> The `uses:` line and the `jade-key` input name are the action's current, working references. Keep them exactly as
-> shown. The secret can have any name; `WARDO_KEY` is a suggestion.
+> The secret can have any name; `WARDO_KEY` is a suggestion.
+
+> [!NOTE]
+> **Coming from JadeCheck?** Nothing breaks and nothing needs to change. `uses: hyperlativeai/jade-check@v1` keeps
+> working, because GitHub sends the old repository name to this one. The `jade-key` input is still accepted (when both
+> are set, `wardo-key` is used), and `.jade.yml` is still read when there is no `.wardo.yml`. The programs
+> `bin/jade-cli-*` remain as links to `bin/wardo-cli-*`. Move to the new names whenever it suits you. Messages printed
+> by the command-line program itself may still use the earlier name in this version.
 
 <br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/wardo/strip-2-dark.jpg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/wardo/strip-2-light.jpg">
-  <img src="assets/wardo/strip-2-dark.jpg" alt="" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/wardo/strip-2-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/wardo/strip-2-light.svg">
+  <img src="assets/wardo/strip-2-dark.svg" alt="" width="100%">
 </picture>
 
 ## How it looks
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/wardo/check-card-dark.jpg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/wardo/check-card-light.jpg">
-    <img src="assets/wardo/check-card-dark.jpg" alt="Example pull request comment from Wardo Check on a sample repository: rule checks found 2 findings in the changed files, none at or above high, so the check passed. A Medium finding, RSA key generation (Go), rule go.rsa.generate, at gateway/session.go line 10, with the fix: plan the move to ML-KEM-768 for key establishment or ML-DSA-65 for signatures, and as an interim step use at least 3072-bit keys. A Low finding, Weak hash (Go), rule go.weakhash, at gateway/session.go line 13, with the fix: use SHA-256 or SHA3-256." width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/wardo/check-card-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/wardo/check-card-light.svg">
+    <img src="assets/wardo/check-card-dark.svg" alt="Animated example of a pull request comment from Wardo Check on a sample repository. The check runs, two findings appear, and the check turns green. Final state: rule checks found 2 findings in the changed files, none at or above high, so the check passed. A Medium finding, RSA key generation (Go), rule go.rsa.generate, at gateway/session.go line 10, with the fix: plan the move to ML-KEM-768 for key establishment or ML-DSA-65 for signatures, and as an interim step use at least 3072-bit keys. A Low finding, Weak hash (Go), rule go.weakhash, at gateway/session.go line 13, with the fix: use SHA-256 or SHA3-256." width="100%">
   </picture>
 </p>
 <p align="center"><b>One comment, notes on the lines.</b> Each finding with its severity, rule, location and suggested fix,
@@ -106,9 +112,9 @@ wording.</sub></p>
 <br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/wardo/strip-3-dark.jpg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/wardo/strip-3-light.jpg">
-  <img src="assets/wardo/strip-3-dark.jpg" alt="" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/wardo/strip-3-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/wardo/strip-3-light.svg">
+  <img src="assets/wardo/strip-3-dark.svg" alt="" width="100%">
 </picture>
 
 ## What you get
@@ -157,9 +163,9 @@ wording.</sub></p>
 <br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/wardo/strip-4-dark.jpg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/wardo/strip-4-light.jpg">
-  <img src="assets/wardo/strip-4-dark.jpg" alt="" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/wardo/strip-4-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/wardo/strip-4-light.svg">
+  <img src="assets/wardo/strip-4-dark.svg" alt="" width="100%">
 </picture>
 
 ## What Wardo receives
@@ -187,9 +193,9 @@ The pull request comment and line notes are written to GitHub with GitHub's own 
 <br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/wardo/strip-5-dark.jpg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/wardo/strip-5-light.jpg">
-  <img src="assets/wardo/strip-5-dark.jpg" alt="" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/wardo/strip-5-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/wardo/strip-5-light.svg">
+  <img src="assets/wardo/strip-5-dark.svg" alt="" width="100%">
 </picture>
 
 ## Plan and options
@@ -203,8 +209,8 @@ never blocked by the plan. Paid plans are coming soon.
 
 | Input | Default | What it does |
 |---|---|---|
-| `jade-key` | (required) | Your Wardo key, from a secret. |
-| `fail-on` | `high`, or `fail-on` in `.jade.yml` | Fail at this severity or above: `critical`, `high`, `medium`, `low`, `info` or `none`. |
+| `wardo-key` | (required) | Your Wardo key, from a secret. The earlier name `jade-key` is still accepted. |
+| `fail-on` | `high`, or `fail-on` in `.wardo.yml` | Fail at this severity or above: `critical`, `high`, `medium`, `low`, `info` or `none`. |
 | `changed-only` | `true` | On pull requests, report only on the files the pull request changes. |
 | `path` | `.` | Folder to scan. |
 | `pr-comment` | `true` | Post the Wardo comment on the pull request. |
@@ -213,9 +219,10 @@ never blocked by the plan. Paid plans are coming soon.
 
 Outputs: `findings`, `failed`, `sarif`, `cbom` and `grade`.
 
-### Team settings: `.jade.yml`
+### Team settings: `.wardo.yml`
 
-Put this file at the root of the scanned folder. The file name stays `.jade.yml` in this version of the action.
+Put this file at the root of the scanned folder. A `.jade.yml` from JadeCheck is still read when there is no
+`.wardo.yml`; rename it whenever it suits you.
 
 ```yaml
 fail-on: high            # critical, high, medium, low, info or none
@@ -233,21 +240,22 @@ Accepted findings and ignored paths are counted in the comment, so nothing is hi
 <br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/wardo/strip-6-dark.jpg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/wardo/strip-6-light.jpg">
-  <img src="assets/wardo/strip-6-dark.jpg" alt="" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/wardo/strip-6-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/wardo/strip-6-light.svg">
+  <img src="assets/wardo/strip-6-dark.svg" alt="" width="100%">
 </picture>
 
 ## Run it on your computer
 
-Download the program for your computer from [`bin/`](bin/): `jade-cli-macos-arm64` (Mac with Apple silicon),
-`jade-cli-linux-x64` or `jade-cli-linux-arm64`. Nothing else to install.
+Download the program for your computer from [`bin/`](bin/): `wardo-cli-macos-arm64` (Mac with Apple silicon),
+`wardo-cli-linux-x64` or `wardo-cli-linux-arm64`. Nothing else to install. Checksums are in
+[`bin/SHA256SUMS`](bin/SHA256SUMS).
 
 ```bash
-chmod +x jade-cli-macos-arm64
-xattr -d com.apple.quarantine jade-cli-macos-arm64   # Mac only, if macOS says it cannot check the app
-./jade-cli-macos-arm64 login                 # paste your Wardo key once
-./jade-cli-macos-arm64 scan ./my-service     # a table of findings, worst first
+chmod +x wardo-cli-macos-arm64
+xattr -d com.apple.quarantine wardo-cli-macos-arm64   # Mac only, if macOS says it cannot check the app
+./wardo-cli-macos-arm64 login                 # paste your Wardo key once
+./wardo-cli-macos-arm64 scan ./my-service     # a table of findings, worst first
 ```
 
 ### Runners
