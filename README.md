@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/marketplace/actions/jadecheck"><img src="https://img.shields.io/badge/GitHub_Marketplace-v1.1.0-2f838b?logo=github&logoColor=faf6ed" alt="GitHub Marketplace: v1.1.0"></a>
-  <a href="https://github.com/hyperlativeai/jade-check/tree/v1"><img src="https://img.shields.io/badge/version-v1-2a271e" alt="Version v1"></a>
+  <a href="https://github.com/marketplace/actions/wardo-check"><img src="https://img.shields.io/badge/GitHub_Marketplace-v1.1.0-2f838b?logo=github&logoColor=faf6ed" alt="GitHub Marketplace: v1.1.0"></a>
+  <a href="https://github.com/hyperlativeai/wardo-check/tree/v1"><img src="https://img.shields.io/badge/version-v1-2a271e" alt="Version v1"></a>
   <a href="#plan"><img src="https://img.shields.io/badge/free_plan-10_checks-6d8248" alt="Free plan: 10 checks"></a>
   <a href="#runners"><img src="https://img.shields.io/badge/runners-Linux_%7C_macOS-2a271e" alt="Runners: Linux and macOS"></a>
 </p>
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0   # lets Wardo check only the files a pull request changes
-      - uses: hyperlativeai/jade-check@v1
+      - uses: hyperlativeai/wardo-check@v1
         with:
           wardo-key: ${{ secrets.WARDO_KEY }}
 ```
@@ -72,8 +72,8 @@ Open a pull request and Wardo Check runs.
 
 > [!NOTE]
 > **Coming from JadeCheck?** Nothing breaks and nothing needs to change. `uses: hyperlativeai/jade-check@v1` keeps
-> working. The `jade-key` input is still accepted (when both are set, `wardo-key` is used), and `.jade.yml` is still
-> read when there is no `.wardo.yml`. The programs
+> working, because GitHub sends the old repository name to this one. The `jade-key` input is still accepted (when both
+> are set, `wardo-key` is used), and `.jade.yml` is still read when there is no `.wardo.yml`. The programs
 > `bin/jade-cli-*` remain as links to `bin/wardo-cli-*`. Move to the new names whenever it suits you. Messages printed
 > by the command-line program itself may still use the earlier name in this version.
 
