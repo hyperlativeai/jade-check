@@ -8,11 +8,14 @@
 # - the programs in bin/ are wardo-cli-<platform>; bin/jade-cli-<platform> remain as links to them;
 # - output file names (jade.sarif, jade.cbom.cdx.json), the code scanning category and the pull request comment
 #   marker are unchanged, so existing workflows, code scanning history and earlier comments carry on as before.
+# The variables between action.yml and this script keep their JADE_ names (JADE_PATH, JADE_KEY, ...).
 set -uo pipefail
 
 out="${RUNNER_TEMP:-/tmp}/jade"
 mkdir -p "$out"
 ACTION_DIR="${JADE_ACTION_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
+# WARDO_SERVER (or the older JADE_SERVER) in the workflow's env points the check at another Wardo server.
+server="${WARDO_SERVER:-${JADE_SERVER:-}}"
 # The compiled wardo-cli for this runner (bin/ in the published action), else a .pyz build (WARDO_CLI or JADE_CLI,
 # or next to the action, or the one built in this repository).
 case "$(uname -s)-$(uname -m)" in
@@ -37,6 +40,8 @@ elif [ -f "$ACTION_DIR/wardo-cli.pyz" ]; then
   CLI=(python3 "$ACTION_DIR/wardo-cli.pyz")
 elif [ -f "$ACTION_DIR/jade-cli.pyz" ]; then
   CLI=(python3 "$ACTION_DIR/jade-cli.pyz")
+elif [ -f "$ACTION_DIR/../../backend/jade/static/wardo-cli.pyz" ]; then
+  CLI=(python3 "$ACTION_DIR/../../backend/jade/static/wardo-cli.pyz")
 elif [ -f "$ACTION_DIR/../../backend/jade/static/jade-cli.pyz" ]; then
   CLI=(python3 "$ACTION_DIR/../../backend/jade/static/jade-cli.pyz")
 else
@@ -48,40 +53,12 @@ fi
 path="${JADE_PATH:-.}"
 # Settings file: .wardo.yml first, then the older .jade.yml. With neither, the program uses its own default.
 config=""
-config_name=".wardo.yml"
 if [ -f "$path/.wardo.yml" ]; then
   config="$path/.wardo.yml"
 elif [ -f "$path/.jade.yml" ]; then
-  config="$path/.jade.yml"; config_name=".jade.yml"
+  config="$path/.jade.yml"
 fi
 [ -n "${WARDO_DEBUG:-}" ] && echo "Wardo Check: settings file ${config:-none}"
-
-# The program was built under the product's earlier name, so its wording is brought to the Wardo name here before it
-# is shown. File paths (in backticks, and the file= part of a line note) and the comment marker are never changed.
-brand() {
-  WARDO_CONFIG_NAME="$config_name" python3 -c '
-import os, re, sys
-cfg = os.environ.get("WARDO_CONFIG_NAME", ".wardo.yml")
-def words(s):
-    s = re.sub(r"\bJade check\b", "Wardo Check", s)
-    s = re.sub(r"\bJadeCheck\b", "Wardo Check", s)
-    s = re.sub(r"(?<![A-Za-z0-9-])jade-cli(?= \d)", "wardo-cli", s)
-    s = re.sub(r"(?<![\w./-])\.jade\.yml\b", cfg, s)
-    return re.sub(r"\bJade\b", "Wardo", s)
-def text(s):
-    parts = s.split("`")
-    return "`".join(words(p) if i % 2 == 0 else p for i, p in enumerate(parts))
-def line(l):
-    m = re.match(r"^(::[a-z]+ )([^:]*)::(.*)$", l, re.S)
-    if not m:
-        return text(l)
-    head, props, msg = m.groups()
-    props = ",".join(p if not p.startswith("title=") else words(p) for p in props.split(","))
-    return head + props + "::" + text(msg)
-sys.stdout.write("".join(line(l) for l in sys.stdin.read().splitlines(True)))
-' 2>/dev/null || cat
-}
-brand_file() { [ -f "$1" ] || return 0; brand < "$1" > "$1.wardo" && mv "$1.wardo" "$1"; }
 
 # Before scanning, Wardo Check asks Wardo whether the key may run a check now: the free plan has a few checks, then
 # asks to subscribe. Only the repository name is sent. When the answer is no, the check passes with a notice and does
@@ -91,13 +68,8 @@ summary() { [ -n "${GITHUB_STEP_SUMMARY:-}" ] && printf '%s\n' "$1" >> "$GITHUB_
 on_pr() { [ "${JADE_PR_COMMENT:-true}" = "true" ] && [ -n "${GITHUB_TOKEN:-}" ] && [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ]; }
 comment() {
   on_pr || return 0
-  brand_file "$1"
-  if "${CLI[@]}" comment --body "$1" ${2:+$2} 2> "$out/comment.err" > "$out/comment.out"; then
-    brand < "$out/comment.out"
-  else
-    brand < "$out/comment.out"
-    echo "::warning title=Wardo Check::Could not post the pull request comment. $(tail -1 "$out/comment.err" | tr -d '\r' | brand) (needs permissions: pull-requests: write)"
-  fi
+  "${CLI[@]}" comment --body "$1" ${2:+$2} 2> "$out/comment.err" \
+    || echo "::warning title=Wardo Check::Could not post the pull request comment. $(tail -1 "$out/comment.err" | tr -d '\r') (needs permissions: pull-requests: write)"
 }
 
 if [ -z "${JADE_KEY:-}" ]; then
@@ -107,9 +79,9 @@ if [ -z "${JADE_KEY:-}" ]; then
   exit 0
 fi
 
-"${CLI[@]}" check-key ${JADE_SERVER:+--server "$JADE_SERVER"} > "$out/plan.json" 2> "$out/plan.err"
+"${CLI[@]}" check-key ${server:+--server "$server"} > "$out/plan.json" 2> "$out/plan.err"
 plan=$?
-msg="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('message',''))" "$out/plan.json" 2>/dev/null | brand)"
+msg="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('message',''))" "$out/plan.json" 2>/dev/null)"
 case $plan in
   0) echo "$msg" ;;
   3) echo "::notice title=Wardo Check: subscribe to continue::$msg"
@@ -143,26 +115,22 @@ if [ "${JADE_CHANGED_ONLY:-true}" = "true" ] && [ -n "${BASE_REF:-}" ]; then
     echo "Wardo Check: checking $n changed $([ "$n" = 1 ] && echo file || echo files) against $BASE_REF."
     args+=(--only-files "$out/changed.txt")
     # Opt-in deep scan (deep-scan: "true"): only these changed files are sent to Wardo for the Wardo model's review.
-    [ "${JADE_DEEP:-false}" = "true" ] && args+=(--deep ${JADE_SERVER:+--server "$JADE_SERVER"})
+    [ "${JADE_DEEP:-false}" = "true" ] && args+=(--deep ${server:+--server "$server"})
   else
     echo "::notice title=Wardo Check::Could not list the pull request's changed files (use actions/checkout with fetch-depth: 0). Checking the whole folder."
   fi
 fi
 
-# The program writes the run summary itself; it goes to a scratch file first so its wording can be brought to the
-# Wardo name, then onto the real summary.
-real_summary="${GITHUB_STEP_SUMMARY:-}"
-: > "$out/summary.md"
-GITHUB_STEP_SUMMARY="$out/summary.md" "${CLI[@]}" "${args[@]}" > "$out/stdout.txt" 2> "$out/stderr.txt"
+"${CLI[@]}" "${args[@]}" > "$out/stdout.txt"
 code=$?
-brand < "$out/stderr.txt" >&2
-if [ -n "$real_summary" ] && [ -s "$out/summary.md" ]; then brand < "$out/summary.md" >> "$real_summary"; fi
-grep '^::' "$out/stdout.txt" | brand || true
+grep '^::' "$out/stdout.txt" || true
 json="$(sed -n '/^{/,$p' "$out/stdout.txt")"
 get() { printf '%s' "$json" | python3 -c "import json,sys; print(json.load(sys.stdin).get('$1', ''))" 2>/dev/null; }
+graded="$(get graded)"  # False when Wardo could not read enough of the repository to judge it (audit F-11)
 {
   echo "findings=$(get reported)"
   echo "failed=$(get failed)"
+  echo "graded=$([ "$graded" = "False" ] && echo false || echo true)"
   echo "sarif=$out/jade.sarif"
   echo "cbom=$out/jade.cbom.cdx.json"
 } >> "${GITHUB_OUTPUT:-/dev/null}"
@@ -172,23 +140,32 @@ get() { printf '%s' "$json" | python3 -c "import json,sys; print(json.load(sys.s
 if [ -f "$out/pr.md" ]; then
   if [ "$(get reported)" = "0" ]; then comment "$out/pr.md" --only-update; else comment "$out/pr.md"; fi
 elif [ $code -ne 0 ]; then
-  echo "::warning title=Wardo Check::$(tail -3 "$out/stdout.txt" | tr -d '\r' | brand)"
+  echo "::warning title=Wardo Check::$(tail -3 "$out/stdout.txt" | tr -d '\r')"
 fi
 
 # With a key, a push to the default branch also saves the whole repository's result to the Wardo account.
 # Only the CBOM is sent. A failed upload is a warning: it never changes whether the check passes.
-if [ -n "${JADE_KEY:-}" ] && [ "${GITHUB_EVENT_NAME:-}" = "push" ] && [ "${GITHUB_REF_NAME:-}" = "${DEFAULT_BRANCH:-}" ]; then
+if [ -n "${JADE_KEY:-}" ] && [ "${GITHUB_EVENT_NAME:-}" = "push" ] && [ "${GITHUB_REF_NAME:-}" = "${DEFAULT_BRANCH:-}" ] && [ "$graded" = "False" ]; then
+  # Not graded: Wardo found nothing it could assess, so there is no grade to save and none is shown.
+  echo "Wardo Check: not graded, so nothing was saved to your Wardo account."
+  [ -n "${GITHUB_STEP_SUMMARY:-}" ] && printf '\nNot graded: nothing was saved to your Wardo account.\n' >> "$GITHUB_STEP_SUMMARY"
+elif [ -n "${JADE_KEY:-}" ] && [ "${GITHUB_EVENT_NAME:-}" = "push" ] && [ "${GITHUB_REF_NAME:-}" = "${DEFAULT_BRANCH:-}" ]; then
   # --fail-on none: this scan only saves the result, so a finding must not read as a failed upload.
   up_args=(scan "$path" -o "$out/upload.cbom.cdx.json" --upload --json -q --fail-on none --name "${GITHUB_REPOSITORY:-project}")
   [ -n "$config" ] && up_args+=(--config "$config")
-  if "${CLI[@]}" "${up_args[@]}" ${JADE_SERVER:+--server "$JADE_SERVER"} > "$out/upload.json" 2> "$out/upload.err"; then
+  if "${CLI[@]}" "${up_args[@]}" ${server:+--server "$server"} > "$out/upload.json" 2> "$out/upload.err"; then
     up="$(cat "$out/upload.json")"
     grade="$(printf '%s' "$up" | python3 -c "import json,sys; print((json.load(sys.stdin).get('upload') or {}).get('grade') or '')" 2>/dev/null)"
     echo "grade=$grade" >> "${GITHUB_OUTPUT:-/dev/null}"
-    echo "Wardo Check: saved to your Wardo account, grade ${grade:-?}."
-    [ -n "$real_summary" ] && printf '\nSaved to your Wardo account: grade **%s**. Open Wardo to see it in your scan list.\n' "${grade:-?}" >> "$real_summary"
+    if [ -z "$grade" ]; then
+      echo "Wardo Check: saved to your Wardo account, not graded."
+      [ -n "${GITHUB_STEP_SUMMARY:-}" ] && printf '\nSaved to your Wardo account: not graded. Open Wardo to see why in your scan list.\n' >> "$GITHUB_STEP_SUMMARY"
+    else
+      echo "Wardo Check: saved to your Wardo account, grade $grade."
+      [ -n "${GITHUB_STEP_SUMMARY:-}" ] && printf '\nSaved to your Wardo account: grade **%s**. Open Wardo to see it in your scan list.\n' "$grade" >> "$GITHUB_STEP_SUMMARY"
+    fi
   else
-    msg="$(tail -1 "$out/upload.err" | tr -d '\r' | brand)"
+    msg="$(tail -1 "$out/upload.err" | tr -d '\r')"
     echo "::warning title=Wardo Check::Could not save the result to Wardo. ${msg:-}"
   fi
 elif [ -n "${JADE_KEY:-}" ]; then

@@ -50,8 +50,11 @@ outputs:
     description: Path of the CycloneDX 1.6 CBOM for the whole folder.
     value: ${{ steps.scan.outputs.cbom }}
   grade:
-    description: The grade Wardo gave the repository, when the result was saved to your Wardo account with the key.
+    description: The grade Wardo gave the repository, when the result was saved to your Wardo account with the key. Empty when the result is not graded.
     value: ${{ steps.scan.outputs.grade }}
+  graded:
+    description: false when Wardo could not read enough of the repository to judge it (no findings, and its main language is one Wardo does not read yet or no file Wardo read uses cryptography); the run summary says why.
+    value: ${{ steps.scan.outputs.graded }}
 
 runs:
   using: composite
